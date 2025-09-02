@@ -207,15 +207,12 @@ def get_inspiral_Amp(fM_s: Array, theta: Array, coeffs: Array) -> Array:
     # Below is taken from https://git.ligo.org/lscsoft/lalsuite/-/blob/master/lalsimulation/lib/LALSimIMRPhenomD_internals.c
     # Lines 302 --> 351
     m1, m2, chi1, chi2 = theta
-    m1_s = m1 * gt
-    m2_s = m2 * gt
-    M_s = m1_s + m2_s
-    eta = m1_s * m2_s / (M_s**2.0)
+    eta = m1 * m2 / (m1 + m2)**2
     eta2 = eta * eta
     eta3 = eta * eta2
 
-    Seta = jnp.sqrt(1.0 - 4.0 * eta)
-    SetaPlus1 = 1.0 + Seta
+    Seta = (m1 - m2) / (m1 + m2)
+    SetaPlus1 = 1 + Seta
 
     # Spin variables
     chi12 = chi1 * chi1
@@ -475,10 +472,8 @@ def Amp(
     # First lets calculate some of the vairables that will be used below
     # Mass variables
     m1, m2, _, _ = theta
-    m1_s = m1 * gt
-    m2_s = m2 * gt
-    M_s = m1_s + m2_s
-    eta = m1_s * m2_s / (M_s**2.0)
+    M_s = (m1 + m2) * gt
+    eta = m1 * m2 / (m1 + m2)**2
 
     # _, _, f3, f4, f_RD, f_damp = get_transition_frequencies(theta, coeffs[5], coeffs[6])
     _, _, f3, f4, f_RD, f_damp = transition_frequencies
@@ -494,9 +489,7 @@ def Amp(
     Amp_IIb = get_IIb_Amp(f * M_s, theta, coeffs, f_RD, f_damp)
 
     # And now we can combine them by multiplying by a set of heaviside functions
-    fcut_above = lambda f: (fM_CUT / M_s)
-    fcut_below = lambda f: f[jnp.abs(f - (fM_CUT / M_s)).argmin() - 1]
-    fcut_true = jax.lax.cond((fM_CUT / M_s) > f[-1], fcut_above, fcut_below, f)
+    fcut_true = f[jnp.abs(f - (fM_CUT / M_s)).argmin() - 1]
     Amp = (
         Amp_Ins * jnp.heaviside(f3 - f, 0.5)
         + jnp.heaviside(f - f3, 0.5) * Amp_IIa * jnp.heaviside(f4 - f, 0.5)
@@ -505,13 +498,11 @@ def Amp(
     )
 
     # Prefactor
-    Amp0 = get_Amp0(f * M_s, eta) * (
-        2.0 * jnp.sqrt(5.0 / (64.0 * PI))
-    )  # This second factor is from lalsuite
+    Amp0 = get_Amp0(f * M_s, eta) * (5 / PI)**0.5 / 4
 
     # Need to add in an overall scaling of M_s^2 to make the units correct
-    dist_s = (D * m_per_Mpc) / C
-    return Amp0 * Amp * (M_s**2.0) / dist_s
+    dist_s = D * m_per_Mpc / C
+    return Amp0 * Amp * M_s**2 / dist_s
 
 
 # @jax.jit
@@ -536,13 +527,9 @@ def _gen_IMRPhenomD(
     Psi -= t0 * ((f * M_s) - Mf_ref) + Psi_ref
     ext_phase_contrib = 2.0 * PI * f * theta_extrinsic[1] - 2 * theta_extrinsic[2]
     Psi += ext_phase_contrib
-    fcut_above = lambda f: (fM_CUT / M_s)
-    fcut_below = lambda f: f[jnp.abs(f - (fM_CUT / M_s)).argmin() - 1]
-    fcut_true = jax.lax.cond((fM_CUT / M_s) > f[-1], fcut_above, fcut_below, f)
-    # fcut_true = f[jnp.abs(f - (fM_CUT / M_s)).argmin() - 1]
-    Psi = Psi * jnp.heaviside(fcut_true - f, 0.0) + 2.0 * PI * jnp.heaviside(
-        f - fcut_true, 1.0
-    )
+    fcut_true = f[jnp.abs(f - (fM_CUT / M_s)).argmin() - 1]
+    Psi *= (f <= fcut_true)
+    Psi += 2.0 * PI * (f > fcut_true)
 
     A = Amp(f, theta_intrinsic, coeffs, transition_freqs, D=theta_extrinsic[0])
 

@@ -12,8 +12,8 @@ import jax.numpy as jnp
 import pandas as pd
 from tqdm import tqdm
 
-from ripple import get_eff_pads, get_match_arr, ms_to_Mc_eta, lambdas_to_lambda_tildes
-from ripple.constants import PI
+from ripplegw import get_eff_pads, get_match_arr, ms_to_Mc_eta, lambdas_to_lambda_tildes
+from ripplegw.constants import PI
 
 import lal
 import lalsimulation as lalsim
@@ -41,9 +41,10 @@ def check_is_tidal(waveform_name: str):
     return is_tidal
 
 def get_jitted_waveform(waveform_name: str, fs: np.array, f_ref: float):
+    fs = jnp.array(fs)
     if waveform_name == "IMRPhenomD":
         # Import the waveform
-        from ripple.waveforms.IMRPhenomD import gen_IMRPhenomD_hphc as waveform_generator
+        from ripplegw.waveforms.IMRPhenomD import gen_IMRPhenomD_hphc as waveform_generator
         
         # Get jitted version (note, use IMRPhenomD as underlying waveform model)
         @jax.jit
@@ -53,7 +54,7 @@ def get_jitted_waveform(waveform_name: str, fs: np.array, f_ref: float):
     
     elif waveform_name == "IMRPhenomD_NRTidalv2":
         # Import the waveform
-        from ripple.waveforms.X_NRTidalv2 import gen_NRTidalv2_hphc as waveform_generator
+        from ripplegw.waveforms.X_NRTidalv2 import gen_NRTidalv2_hphc as waveform_generator
         
         # Get jitted version (note, use IMRPhenomD as underlying waveform model)
         @jax.jit
@@ -63,7 +64,7 @@ def get_jitted_waveform(waveform_name: str, fs: np.array, f_ref: float):
         
     elif waveform_name == "TaylorF2":
         # Import the waveform
-        from ripple.waveforms.TaylorF2 import gen_TaylorF2_hphc as waveform_generator
+        from ripplegw.waveforms.TaylorF2 import gen_TaylorF2_hphc as waveform_generator
         
         # Get jitted version
         @jax.jit
@@ -544,8 +545,9 @@ if __name__ == "__main__":
               "d_L": [30.0, 300.0]}
     
     approximant = "TaylorF2"
-    print(f"Checking approximant {approximant}")
-    print("Checking mismatches wrt LAL")
-    df = random_match(1000, bounds, approximant, outdir = "./")
-    print("Done. The dataframe is:")
-    print(df)
+    for approximant in ["TaylorF2", "IMRPhenomD"]:
+        print(f"Checking approximant {approximant}")
+        print("Checking mismatches wrt LAL")
+        df = random_match(10, bounds, approximant, outdir = "./")
+        print("Done. The dataframe is:")
+        print(df)

@@ -35,3 +35,7 @@ clightGpc = C / 3.0856778570831e22
 """
 Speed of light in vacuum (:math:`c`), in gigaparsecs per second
 """
+
+distance_seconds = 3.3356409519815204e-09
+
+parsec_si = 3.085677581491367278913937957796471611e16
